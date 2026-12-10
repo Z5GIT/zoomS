@@ -32,16 +32,19 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Unpack source and fix compile error
+      - name: Unpack source and apply compile fixes
         run: |
-          unzip -q zoom-s-v2-source.zip
-          cd zoom-s-v2
-          sed -i 's|Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS)|Intent("android.settings.PRIVATE_DNS_SETTINGS")|' \
+          unzip -q zoom-s-v2.1-source.zip
+          cd zoom-s-v2.1
+          sed -i 's|Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS)|Intent("android.settings.PRIVATE_DNS_SETTINGS")|g' \
             app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
-          grep -n 'android.settings.PRIVATE_DNS_SETTINGS' app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
+          sed -i '/^import ir.zoomjo.zooms.data.CatalogRefreshResult/i import ir.zoomjo.zooms.connections.ServiceKind' \
+            app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
+          grep -n 'PRIVATE_DNS_SETTINGS' app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
+          grep -n 'import ir.zoomjo.zooms.connections.ServiceKind' app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
 
       - name: Build debug APK
-        working-directory: zoom-s-v2
+        working-directory: zoom-s-v2.1
         run: |
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
           chmod +x gradlew
@@ -50,13 +53,30 @@ jobs:
       - name: Stage APK
         run: |
           mkdir -p out
-          cp zoom-s-v2/app/build/outputs/apk/debug/app-debug.apk out/zoom-s-v2-debug.apk
+          cp zoom-s-v2.1/app/build/outputs/apk/debug/app-debug.apk out/zoom-s-v2.1-debug.apk
           ls -l out
 
-      - name: Attach APK to release v2.0.0
+      - name: Attach APK to release v2.1.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: zoom S 2.0.0 — Debug APK
-          files: out/zoom-s-v2-debug.apk
+          tag_name: v2.1.0
+          name: zoom S 2.1.0 — Debug APK
+          body: |
+            ## zoom S 2.1.0
+
+            APK ساخته‌شده از `zoom-s-v2.1-source.zip`.
+
+            - بسته: `ir.zoomjo.zooms`
+            - نسخه: 2.1.0 (versionCode 3)
+            - minSdk 26 / targetSdk 35
+            - نوع: Debug، امضاشده با کلید Debug
+
+            لینک دانلود همیشگی نسخه آخر:
+            https://github.com/Z5GIT/zoomS/releases/latest/download/zoom-s-v2.1-debug.apk
+
+            ### اصلاح‌های لازم برای کامپایل
+
+            - `Settings.ACTION_PRIVATE_DNS_SETTINGS` وجود ندارد؛ با اکشن رشته‌ای `android.settings.PRIVATE_DNS_SETTINGS` جایگزین شد (۲ جا).
+            - import جاافتاده `ir.zoomjo.zooms.connections.ServiceKind` به `MainActivity.kt` اضافه شد.
+          files: out/zoom-s-v2.1-debug.apk
           make_latest: true
