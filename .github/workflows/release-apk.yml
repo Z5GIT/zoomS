@@ -1,0 +1,59 @@
+name: Build and attach release APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/release-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Unpack source and fix compile error
+        run: |
+          unzip -q zoom-s-v2-source.zip
+          cd zoom-s-v2
+          sed -i 's|Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS)|Intent("android.settings.PRIVATE_DNS_SETTINGS")|' \
+            app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
+          grep -n 'android.settings.PRIVATE_DNS_SETTINGS' app/src/main/java/ir/zoomjo/zooms/MainActivity.kt
+
+      - name: Build debug APK
+        working-directory: zoom-s-v2
+        run: |
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage APK
+        run: |
+          mkdir -p out
+          cp zoom-s-v2/app/build/outputs/apk/debug/app-debug.apk out/zoom-s-v2-debug.apk
+          ls -l out
+
+      - name: Attach APK to release v2.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0
+          name: zoom S 2.0.0 — Debug APK
+          files: out/zoom-s-v2-debug.apk
+          make_latest: true
